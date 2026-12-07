@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity 订阅检测 · 一键排查地区与网络问题</title>
+  <meta name="description" content="一键自动检测当前代理出口地区、IP 分流一致性与 Google / Antigravity / AI Pro 连通性，快速定位 not eligible 与 Google One isn't available 等订阅问题。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M16 6L7.5 25.5h4.4L16 15.8l4.1 9.7h4.4L16 6z' fill='%23fff'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --sub: #f8fafc;
+      --hover: #f1f5f9;
+      --line: #e5e9f0;
+      --line-strong: #cbd5e1;
+
+      --ink: #0f172a;
+      --ink-2: #475569;
+      --ink-3: #7b8799;
+
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --blue-line: #bfdbfe;
+
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --ok-line: #a7f3d0;
+
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --warn-line: #fde68a;
+
+      --fail: #e11d48;
+      --fail-soft: #fff1f2;
+      --fail-line: #fecdd3;
+
+      --shadow: 0 2px 12px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0f17;
+      --card: #131926;
+      --sub: #182030;
+      --hover: #1f2a3e;
+      --line: rgba(148, 163, 184, 0.14);
+      --line-strong: rgba(148, 163, 184, 0.28);
+
+      --ink: #f1f5f9;
+      --ink-2: #9fb0c7;
+      --ink-3: #6c7c94;
+
+      --blue: #60a5fa;
+      --blue-soft: rgba(59, 130, 246, 0.14);
+      --blue-line: rgba(96, 165, 250, 0.32);
+
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.12);
+      --ok-line: rgba(52, 211, 153, 0.3);
+
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --warn-line: rgba(251, 191, 36, 0.3);
+
+      --fail: #fb7185;
+      --fail-soft: rgba(251, 113, 133, 0.13);
+      --fail-line: rgba(251, 113, 133, 0.32);
+
+      --shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 14.5px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      padding: 18px 16px 56px;
+    }
+
+    button { font-family: inherit; cursor: pointer; }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    /* WRAPPER */
+    .wrap {
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    /* TOP BAR */
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding: 0 4px;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 750;
+      font-size: 15px;
+      color: var(--ink);
+    }
+
+    .logo-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: #2563eb;
+      color: #fff;
+      display: grid;
+      place-items: center;
+    }
+
+    .top-nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+
+    .top-nav a { color: var(--ink-2); }
+    .top-nav a:hover { color: var(--ink); text-decoration: none; }
+
+    .theme-btn {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink-2);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .theme-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+
+    /* MAIN SINGLE CARD (ping0 / ipcheck style) */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    /* HERO IP + VERDICT HEADER */
+    .hero {
+      padding: 26px 24px 22px;
+      text-align: center;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .hero-ip-line {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .flag {
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    .ip-text {
+      font-family: var(--mono);
+      font-size: clamp(22px, 4.5vw, 28px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .hero-loc {
+      font-size: 13.5px;
+      color: var(--ink-2);
+      margin-top: 4px;
+    }
+
+    .hero-status-row {
+      margin-top: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .verdict-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+      background: var(--sub);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+    }
+
+    .verdict-pill.ok { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }
+    .verdict-pill.warn { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
+    .verdict-pill.fail { background: var(--fail-soft); border-color: var(--fail-line); color: var(--fail); }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .dot.pulse { animation: pulse 1s ease-in-out infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    .recheck-btn {
+      height: 33px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink-2);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .recheck-btn:hover { background: var(--hover); color: var(--ink); }
+    .recheck-btn:disabled { opacity: 0.55; cursor: wait; }
+
+    /* SECTION GROUP LABEL */
+    .group-head {
+      padding: 10px 22px;
+      background: var(--sub);
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* CHECKLIST ROWS */
+    .row-wrap {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .row-wrap:last-child { border-bottom: none; }
+
+    .row {
+      padding: 13px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .row-name {
+      font-weight: 650;
+      font-size: 14px;
+      color: var(--ink);
+      width: 106px;
+      flex-shrink: 0;
+    }
+
+    .row-val {
+      font-size: 13.5px;
+      color: var(--ink-2);
+      min-width: 0;
+    }
+
+    .row-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* STATUS TAGS */
+    .tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--sub);
+      color: var(--ink-3);
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    .tag.ok { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }
+    .tag.warn { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); }
+    .tag.fail { background: var(--fail-soft); border-color: var(--fail-line); color: var(--fail); }
+
+    /* PING MINI PILLS */
+    .pings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .ping {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--sub);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+
+    .ping.ok { color: var(--ok); background: var(--ok-soft); border-color: var(--ok-line); }
+    .ping.fail { color: var(--fail); background: var(--fail-soft); border-color: var(--fail-line); }
+
+    /* 2-STATE MINI TOGGLE BUTTONS */
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--sub);
+    }
+
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      padding: 5px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: all 0.14s ease;
+    }
+
+    .seg button + button {
+      border-left: 1px solid var(--line);
+    }
+
+    .seg button:hover { color: var(--ink); background: var(--hover); }
+    .seg button.active-ok { background: var(--ok); color: #fff; }
+    .seg button.active-fail { background: var(--fail); color: #fff; }
+
+    .check-link {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--blue);
+      margin-left: 4px;
+      white-space: nowrap;
+    }
+
+    /* INLINE FIX DRAWER (ONLY SHOWS WHEN THAT ROW HAS A PROBLEM) */
+    .fix-drawer {
+      display: none;
+      padding: 12px 22px 15px;
+      background: var(--fail-soft);
+      border-top: 1px solid var(--fail-line);
+      font-size: 13.3px;
+      color: var(--ink);
+      line-height: 1.65;
+    }
+
+    .fix-drawer.warn {
+      background: var(--warn-soft);
+      border-top-color: var(--warn-line);
+    }
+
+    .fix-drawer.open { display: block; }
+
+    .fix-drawer ol {
+      margin: 4px 0 0 18px;
+    }
+
+    .fix-drawer li {
+      margin-bottom: 3px;
+    }
+
+    .fix-actions {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      background: var(--card);
+      color: var(--ink);
+      font-size: 12.2px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none !important;
+    }
+
+    .btn-sm:hover { border-color: var(--blue); color: var(--blue); }
+
+    .btn-sm.primary {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+    }
+
+    .btn-sm.primary:hover { background: #1d4ed8; color: #fff; }
+
+    /* QUICK FAQ BAR AT BOTTOM */
+    .faq-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .faq-pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink-2);
+      font-size: 12.8px;
+      font-weight: 600;
+    }
+
+    .faq-pill:hover, .faq-pill.active {
+      border-color: var(--blue-line);
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    .faq-panel {
+      display: none;
+      margin-top: 10px;
+      padding: 15px 18px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+
+    .faq-panel.open { display: block; }
+    .faq-panel h4 { font-size: 14.5px; margin-bottom: 6px; }
+    .faq-panel ol { margin-left: 18px; }
+    .faq-panel li { margin-bottom: 3px; }
+
+    /* MODAL & TOAST */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(10, 14, 22, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+
+    .modal.open { opacity: 1; pointer-events: auto; }
+
+    .modal-inner {
+      background: var(--card);
+      border-radius: 14px;
+      max-width: 820px;
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+    }
+
+    .modal-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 14px;
+      text-align: center;
+      background: var(--sub);
+    }
+
+    .err-quote {
+      margin: 6px 0 8px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--fail-line);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--fail);
+    }
+
+    .modal-body img { max-width: 100%; max-height: 70vh; border-radius: 8px; }
+    .modal-fallback { display: none; padding: 28px 16px; color: var(--ink-2); font-size: 13.5px; }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: var(--ink);
+      color: var(--card);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.18s ease;
+      z-index: 120;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 560px) {
+      .row { padding: 12px 16px; }
+      .row-name { width: auto; }
+      .row-left { flex-direction: column; align-items: flex-start; gap: 2px; }
+      .hide-xs { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="logo">
+        <span class="logo-dot" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L4.5 20.5H8.5L12 12L15.5 20.5H19.5L12 3Z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>Antigravity 订阅检测</span>
+      </div>
+      <nav class="top-nav">
+        <a href="https://one.google.com/about/google-ai-plans" target="_blank" rel="noopener">订阅地址 ↗</a>
+        <button class="theme-btn" id="btnTheme" type="button">深色</button>
+      </nav>
+    </header>
+
+    <!-- SINGLE UNIFIED DIAGNOSTIC CARD -->
+    <main class="card">
+      <!-- HERO: INSTANT IP + OVERALL VERDICT -->
+      <div class="hero">
+        <div class="hero-ip-line">
+          <span class="flag" id="heroFlag">🌐</span>
+          <span class="ip-text" id="heroIp">检测中...</span>
+        </div>
+        <div class="hero-loc" id="heroLoc">正在检测当前公网出口与 Google 服务连通性</div>
+        <div class="hero-status-row">
+          <span class="verdict-pill" id="verdictPill">
+            <span class="dot pulse" id="verdictDot"></span>
+            <span id="verdictText">正在自动检测...</span>
+          </span>
+          <button class="recheck-btn" id="btnRecheck" type="button">重新检测</button>
+        </div>
+      </div>
+
+      <!-- GROUP 1: AUTOMATIC NETWORK CHECKS -->
+      <div class="group-head">
+        <span>网络环境（自动检测）</span>
+        <span class="mono" id="scanTime">--</span>
+      </div>
+
+      <!-- Row 1: Exit Region -->
+      <div class="row-wrap">
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">代理出口地区</span>
+            <span class="row-val" id="valRegion">检测中...</span>
+          </div>
+          <div class="row-right">
+            <span class="tag" id="tagRegion">检测中</span>
+          </div>
+        </div>
+        <div class="fix-drawer" id="fixRegion">
+          <strong>当前出口不在支持地区：</strong>请把代理切换为稳定的<strong>美国（United States）</strong>节点（不要用香港/澳门节点），切换后点上方「重新检测」。
+          <div class="fix-actions">
+            <a class="btn-sm" href="https://www.google.com/search?q=my+location" target="_blank" rel="noopener">去 Google 页底核对 ↗</a>
+            <button class="btn-sm" type="button" data-shot="assets/00-ip.png" data-cap="图 00 · Google 搜索结果页底部确认显示美国城市">看参考截图</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Split Tunnel -->
+      <div class="row-wrap">
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">IP 分流一致</span>
+            <span class="row-val" id="valSplit">比对中...</span>
+          </div>
+          <div class="row-right">
+            <span class="tag" id="tagSplit">检测中</span>
+          </div>
+        </div>
+        <div class="fix-drawer" id="fixSplit">
+          <strong>检测到代理分流冲突：</strong>不同接口识别到的国家不一致，登录和扣款极易触发风控。请在代理软件中开启<strong>TUN 模式</strong>并切为<strong>全局（Global）</strong>。
+        </div>
+      </div>
+
+      <!-- Row 3: Core Services Reachability -->
+      <div class="row-wrap">
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">核心服务连通</span>
+            <div class="pings" id="pingPills"></div>
+          </div>
+          <div class="row-right">
+            <span class="tag" id="tagPing">测速中</span>
+          </div>
+        </div>
+        <div class="fix-drawer" id="fixPing">
+          <strong>部分 Google / 付款服务无法连通：</strong>请检查代理节点是否断流或规则漏掉了 Google 域名，切为全局模式后点「重新检测」。
+        </div>
+      </div>
+
+      <!-- GROUP 2: 3 QUICK ACCOUNT CHECKS -->
+      <div class="group-head">
+        <span>账号与订阅核对（点链接看一眼，选右侧状态）</span>
+        <span>三项全绿即可订阅</span>
+      </div>
+
+      <!-- Row 4: Account Country -->
+      <div class="row-wrap">
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">账号归属国</span>
+            <span class="row-val">
+              个人满18岁账号，归属地为美国
+              <a class="check-link" href="https://policies.google.com/country-association-form" target="_blank" rel="noopener">去查看 ↗</a>
+            </span>
+          </div>
+          <div class="row-right">
+            <div class="seg" data-check="account">
+              <button type="button" data-state="ok">已是美区</button>
+              <button type="button" data-state="fail">还是 China</button>
+            </div>
+          </div>
+        </div>
+        <div class="fix-drawer" id="fixAccount">
+          <strong>报 not eligible 的头号原因：</strong>只换代理不够，必须把账号底层归属国从 China 改到 United States（公司/学校邮箱或未满 18 岁请换个人 @gmail.com 账号）：
+          <ol>
+            <li>保持美国节点开启，打开迁区表单，目标国家选 <strong>United States</strong>（子地区选 <strong>Oregon</strong>）。</li>
+            <li>理由勾选 <strong>Other reason</strong>，粘贴英文模板提交，等待确认邮件（约半小时~数天，期间别切节点）。</li>
+          </ol>
+          <div class="fix-actions">
+            <a class="btn-sm primary" href="https://policies.google.com/country-association-form" target="_blank" rel="noopener">打开迁区表单 ↗</a>
+            <button class="btn-sm" type="button" data-copy="I am a developer and need to use Google Antigravity and US developer tools. Please update my associated region.">复制英文理由</button>
+            <button class="btn-sm" type="button" data-shot="assets/02-reason.png" data-cap="图 02 · 勾选 Other reason 填入英文说明后点 Submit">看表单截图</button>
+            <button class="btn-sm" type="button" data-shot="assets/03-approved.png" data-cap="图 03 · 收到官方邮件显示 United States 即生效">看成功邮件</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 5: Payments Profile & Card -->
+      <div class="row-wrap">
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">美区资料与绑卡</span>
+            <span class="row-val">
+              已建美区资料且<strong>已绑付款卡</strong>（未建/未绑卡会报 Google One isn't available）
+              <a class="check-link" href="https://pay.google.com/gp/w/u/0/home/settings" target="_blank" rel="noopener">地址 ↗</a>
+              <a class="check-link" href="https://pay.google.com/gp/w/u/0/home/paymentmethods" target="_blank" rel="noopener">绑卡 ↗</a>
+            </span>
+          </div>
+          <div class="row-right">
+            <div class="seg" data-check="billing">
+              <button type="button" data-state="ok">已绑卡</button>
+              <button type="button" data-state="fail">未绑卡/报错</button>
+            </div>
+          </div>
+        </div>
+        <div class="fix-drawer" id="fixBilling">
+          <strong>如果订阅页出现以下提示，通常是因为没建美区付款资料、没绑付款卡，或旧中国区资料未关闭：</strong>
+          <div class="err-quote">Google One isn't available<br/>We're sorry - Google One plans aren't available in your location right now.</div>
+          <ol>
+            <li>进入付款设置确认已创建 <strong>United States</strong> 资料（推荐免税州 Oregon / Delaware），并<strong>关闭旧的中国区资料</strong>防止默认拉错。</li>
+            <li>进入 <strong>Payment methods</strong>，在美区资料下绑定支持美元结算的 <strong>Visa / Mastercard</strong> 银行卡（只改地址不绑卡仍会触发上述报错）。</li>
+            <li>保存生效后，刷新或用无痕窗口重新打开 Google AI Pro 订阅地址。</li>
+          </ol>
+          <div class="fix-actions">
+            <a class="btn-sm primary" href="https://pay.google.com/gp/w/u/0/home/paymentmethods" target="_blank" rel="noopener">去添加付款卡 ↗</a>
+            <a class="btn-sm" href="https://pay.google.com/gp/w/u/0/home/settings" target="_blank" rel="noopener">检查付款地址 ↗</a>
+            <a class="btn-sm" href="https://one.google.com/about/google-ai-plans" target="_blank" rel="noopener">打开订阅地址 ↗</a>
+            <button class="btn-sm" type="button" data-shot="assets/04-pay-address.png" data-cap="图 04 · 确认 COUNTRY/REGION 为 United States (US)">看设置截图</button>
+            <button class="btn-sm" type="button" data-shot="assets/05-add-card.png" data-cap="图 05 · 绑定支持美元结算的信用卡或借记卡">看绑卡截图</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 6: Local TUN Mode -->
+      <div class="row-wrap">
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">本地 TUN 模式</span>
+            <span class="row-val">代理已开 TUN，让客户端进程同走美区</span>
+          </div>
+          <div class="row-right">
+            <div class="seg" data-check="tun">
+              <button type="button" data-state="ok">已开启</button>
+              <button type="button" data-state="fail">未开/转圈</button>
+            </div>
+          </div>
+        </div>
+        <div class="fix-drawer" id="fixTun">
+          <strong>客户端登录转圈或迁区后仍报错：</strong>
+          <ol>
+            <li>在代理软件中开启 <strong>TUN 虚拟网卡模式</strong>并切为<strong>全局</strong>，避免浏览器和本地进程 IP 分裂。</li>
+            <li>在 Antigravity 里点退出账号，彻底关闭客户端后重开，再重新授权登录清除旧缓存。</li>
+          </ol>
+        </div>
+      </div>
+    </main>
+
+    <!-- 2 LIGHTWEIGHT EDGE-CASE HELPERS -->
+    <div class="faq-bar">
+      <button class="faq-pill" type="button" data-faq="paid">已付款但客户端仍显示 Free？</button>
+      <button class="faq-pill" type="button" data-faq="sms">收不到短信 / 扫码验证卡死？</button>
+      <button class="faq-pill" type="button" data-faq="reject">迁区表单提交被拒？</button>
+    </div>
+
+    <div class="faq-panel" id="faqPanel"></div>
+  </div>
+
+  <!-- SCREENSHOT MODAL -->
+  <div class="modal" id="shotModal" role="dialog" aria-modal="true">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <span id="modalTitle">参考截图</span>
+        <button class="theme-btn" id="btnCloseModal" type="button">关闭 ✕</button>
+      </div>
+      <div class="modal-body">
+        <img id="modalImg" src="" alt="参考截图" />
+        <div class="modal-fallback" id="modalFallback">当前部署未包含参考截图文件，请直接按上方文字步骤操作。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">已复制</div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const BLOCKED = new Set(['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU', 'VE']);
+      const SUPPORTED = new Set(['US', 'GB', 'CA', 'AU', 'NZ', 'JP', 'SG', 'KR', 'TW', 'DE', 'FR', 'NL', 'SE', 'CH', 'IE', 'IT', 'ES', 'IN', 'BR', 'MX']);
+      const ENDPOINTS = [
+        { id: 'google', name: 'Google', url: 'https://www.google.com/generate_204' },
+        { id: 'ag', name: 'Antigravity', url: 'https://antigravity.google/favicon.ico' },
+        { id: 'pay', name: 'Pay', url: 'https://pay.google.com/favicon.ico' },
+        { id: 'one', name: 'AI Pro', url: 'https://one.google.com/favicon.ico' }
+      ];
+
+      const FAQS = {
+        paid: {
+          title: '已付款升级 Google AI Pro，但客户端仍显示 Free',
+          steps: [
+            '先核对 <strong>Google One 付款邮箱</strong> 与 <strong>Antigravity 登录邮箱</strong> 是否完全是同一个（最常见原因）。',
+            '打开 <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> 看左下角是否已有 <strong>Pro</strong> 标识。',
+            '在 Antigravity 内退出账号、彻底关闭客户端，等待 1 分钟重开登录即可同步配额。'
+          ],
+          actions: [
+            { primary: true, label: '核对 Google One 订阅 ↗', href: 'https://one.google.com/settings' },
+            { label: '看生效成果截图', shot: 'assets/07-subscribed.png', cap: '图 07 · 订阅生效后 Antigravity 模型与配额状态' }
+          ]
+        },
+        sms: {
+          title: '国内手机号收不到验证短信 / 扫码验证卡死',
+          steps: [
+            '在<strong>已登录该账号的浏览器</strong>中直接打开 Google 官方网页核验通道放行，无需死等短信。',
+            '通过后建议顺手在账号安全设置里添加 Passkey 通行密钥或验证器 App。'
+          ],
+          actions: [
+            { primary: true, label: '打开 g.co/verifyaccount ↗', href: 'https://g.co/verifyaccount' },
+            { label: '复制链接', copy: 'https://g.co/verifyaccount' }
+          ]
+        },
+        reject: {
+          title: '迁区表单提交后被拒',
+          steps: [
+            '通常是因为该账号近期登录 IP 在多个国家之间来回切换。',
+            '固定只用 1 个稳定的美国节点正常使用 Google / Gmail <strong>3~7 天</strong>后再重新提交。'
+          ],
+          actions: [
+            { primary: true, label: '重新打开迁区表单 ↗', href: 'https://policies.google.com/country-association-form' },
+            { label: '复制英文理由', copy: 'I am a developer and need to use Google Antigravity and US developer tools. Please update my associated region.' }
+          ]
+        }
+      };
+
+      const state = {
+        scanning: false,
+        geo: null,
+        geo2: null,
+        pings: {},
+        checks: { account: null, billing: null, tun: null },
+        activeFaq: null
+      };
+
+      const $ = id => document.getElementById(id);
+
+      function toFlag(code) {
+        if (!code || code.length !== 2) return '🌐';
+        return String.fromCodePoint(...code.toUpperCase().split('').map(c => 127397 + c.charCodeAt(0)));
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        $('toast').textContent = msg;
+        $('toast').classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1800);
+      }
+
+      function copyText(text) {
+        navigator.clipboard?.writeText(text).then(() => showToast('已复制到剪贴板')).catch(() => showToast('请手动复制'));
+      }
+
+      async function fetchJson(url, ms = 8000) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        try {
+          const r = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+          if (!r.ok) throw new Error();
+          return await r.json();
+        } finally { clearTimeout(t); }
+      }
+
+      async function pingOnce(url, ms = 7500) {
+        const t0 = performance.now();
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        try {
+          await fetch(`${url}?_t=${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, {
+            mode: 'no-cors',
+            cache: 'no-store',
+            signal: ctrl.signal
+          });
+          return { ok: true, ms: Math.round(performance.now() - t0) };
+        } catch (_) {
+          return { ok: false, ms: null };
+        } finally { clearTimeout(t); }
+      }
+
+      // Weak-network resilient ping: auto-retries once on cold-proxy timeout/reset
+      async function pingWithRetry(ep) {
+        const first = await pingOnce(ep.url, 6500);
+        if (first.ok) return first;
+        state.pings[ep.id] = { retrying: true };
+        renderPings();
+        await new Promise(r => setTimeout(r, 350));
+        return await pingOnce(ep.url, 8500);
+      }
+
+      // Fire 5 independent CORS geo sources in parallel — fastest healthy response wins,
+      // and any second distinct successful response verifies split-tunnel consistency!
+      function fetchGeoPool() {
+        const providers = [
+          {
+            name: 'ipwho.is',
+            fn: async () => {
+              const d = await fetchJson('https://ipwho.is/', 7500);
+              if (d.success === false || !d.country_code) throw new Error();
+              return { ip: d.ip, code: d.country_code.toUpperCase(), country: d.country || d.country_code, city: d.city || d.region || '', isp: d.connection?.isp || d.connection?.org || '', source: 'ipwho.is' };
+            }
+          },
+          {
+            name: 'geojs',
+            fn: async () => {
+              const d = await fetchJson('https://get.geojs.io/v1/ip/geo.json', 7500);
+              if (!d.country_code) throw new Error();
+              return { ip: d.ip, code: d.country_code.toUpperCase(), country: d.country || d.country_code, city: d.city || d.region || '', isp: d.organization_name || d.organization || '', source: 'geojs.io' };
+            }
+          },
+          {
+            name: 'ip.sb',
+            fn: async () => {
+              const d = await fetchJson('https://api.ip.sb/geoip', 7500);
+              if (!d.country_code) throw new Error();
+              return { ip: d.ip, code: d.country_code.toUpperCase(), country: d.country || d.country_code, city: d.city || d.region || '', isp: d.isp || d.organization || '', source: 'ip.sb' };
+            }
+          },
+          {
+            name: 'freeipapi',
+            fn: async () => {
+              const d = await fetchJson('https://freeipapi.com/api/json', 7500);
+              if (!d.countryCode) throw new Error();
+              return { ip: d.ipAddress, code: d.countryCode.toUpperCase(), country: d.countryName || d.countryCode, city: d.cityName || d.regionName || '', isp: '', source: 'freeipapi' };
+            }
+          },
+          {
+            name: 'country.is',
+            fn: async () => {
+              const d = await fetchJson('https://api.country.is/', 7000);
+              if (!d.country) throw new Error();
+              return { ip: d.ip || '', code: d.country.toUpperCase(), country: d.country.toUpperCase(), city: '', isp: '', source: 'country.is', minimal: true };
+            }
+          }
+        ];
+
+        return new Promise(resolve => {
+          const hits = [];
+          let settled = 0;
+          let resolved = false;
+
+          const finish = () => {
+            if (resolved) return;
+            resolved = true;
+            // Prefer rich geo result (with city/ISP) as primary, and a second distinct provider for split check
+            const rich = hits.find(h => !h.minimal) || hits[0] || null;
+            const second = hits.find(h => rich && h.source !== rich.source) || null;
+            resolve({ primary: rich, secondaryCode: second ? second.code : null });
+          };
+
+          // Soft deadline: if we already have >=1 rich result + >=2 hits, finish right away;
+          // if network is slow, give up to 8s before settling with whatever arrived.
+          const softTimer = setTimeout(() => { if (hits.length > 0) finish(); }, 4200);
+          const hardTimer = setTimeout(() => finish(), 8500);
+
+          providers.forEach(p => {
+            p.fn().then(res => {
+              hits.push(res);
+              // Update hero immediately as soon as first rich IP arrives!
+              if (!state.geo || (state.geo.minimal && !res.minimal)) {
+                state.geo = res;
+                renderHeroPreview();
+              }
+              if (hits.length >= 2 && hits.some(h => !h.minimal)) {
+                clearTimeout(softTimer);
+                clearTimeout(hardTimer);
+                finish();
+              }
+            }).catch(() => {}).finally(() => {
+              settled++;
+              if (settled === providers.length) {
+                clearTimeout(softTimer);
+                clearTimeout(hardTimer);
+                finish();
+              }
+            });
+          });
+        });
+      }
+
+      function renderHeroPreview() {
+        if (!state.geo) return;
+        const g = state.geo;
+        const loc = [g.country, g.city].filter(Boolean).join(' · ');
+        $('heroFlag').textContent = toFlag(g.code);
+        $('heroIp').textContent = g.ip || g.code;
+        $('heroLoc').textContent = [loc, g.isp].filter(Boolean).join(' · ');
+      }
+
+      async function runScan() {
+        if (state.scanning) return;
+        state.scanning = true;
+        state.geo = null;
+        state.geo2 = null;
+        ENDPOINTS.forEach(e => { state.pings[e.id] = null; });
+        $('btnRecheck').disabled = true;
+        renderAll();
+
+        const geoTask = fetchGeoPool().then(async res => {
+          if (!res.primary) {
+            // One silent automatic retry if every provider failed on first wave
+            await new Promise(r => setTimeout(r, 500));
+            res = await fetchGeoPool();
+          }
+          state.geo = res.primary;
+          state.geo2 = res.secondaryCode;
+        });
+
+        const pingTasks = ENDPOINTS.map(async e => {
+          state.pings[e.id] = await pingWithRetry(e);
+          renderPings();
+        });
+
+        await Promise.all([geoTask, ...pingTasks]);
+        state.scanning = false;
+        $('btnRecheck').disabled = false;
+        $('scanTime').textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+        renderAll();
+      }
+
+      function renderPings() {
+        $('pingPills').innerHTML = ENDPOINTS.map(e => {
+          const r = state.pings[e.id];
+          if (!r) return `<span class="ping">${e.name} …</span>`;
+          if (r.retrying) return `<span class="ping">${e.name} 重试…</span>`;
+          if (r.ok) return `<span class="ping ok">${e.name} ${r.ms}ms</span>`;
+          return `<span class="ping fail">${e.name} 不通</span>`;
+        }).join('');
+      }
+
+      function renderAll() {
+        renderPings();
+
+        // 1. Network rows
+        let netErrors = 0;
+
+        if (state.scanning) {
+          $('heroFlag').textContent = '🌐';
+          $('heroIp').textContent = '检测中...';
+          $('heroLoc').textContent = '正在获取公网出口与 Google 连通状态';
+          $('valRegion').textContent = '检测中...';
+          $('tagRegion').className = 'tag'; $('tagRegion').textContent = '检测中';
+          $('valSplit').textContent = '比对中...';
+          $('tagSplit').className = 'tag'; $('tagSplit').textContent = '检测中';
+          $('tagPing').className = 'tag'; $('tagPing').textContent = '测速中';
+          $('fixRegion').classList.remove('open');
+          $('fixSplit').classList.remove('open');
+          $('fixPing').classList.remove('open');
+        } else {
+          // Geo Row
+          if (state.geo) {
+            const g = state.geo;
+            const loc = [g.country, g.city].filter(Boolean).join(' · ');
+            $('heroFlag').textContent = toFlag(g.code);
+            $('heroIp').textContent = g.ip;
+            $('heroLoc').textContent = [loc, g.isp].filter(Boolean).join(' · ');
+
+            if (BLOCKED.has(g.code)) {
+              netErrors++;
+              $('valRegion').textContent = `${loc} (${g.code}) · 不支持订阅`;
+              $('tagRegion').className = 'tag fail'; $('tagRegion').textContent = '不支持';
+              $('fixRegion').classList.add('open');
+            } else if (SUPPORTED.has(g.code)) {
+              $('valRegion').textContent = `${loc} (${g.code})${g.code === 'US' ? ' · 推荐美区' : ''}`;
+              $('tagRegion').className = 'tag ok'; $('tagRegion').textContent = '✓ 支持';
+              $('fixRegion').classList.remove('open');
+            } else {
+              $('valRegion').textContent = `${loc} (${g.code}) · 建议切美区`;
+              $('tagRegion').className = 'tag warn'; $('tagRegion').textContent = '需核对';
+              $('fixRegion').classList.add('open');
+            }
+          } else {
+            $('heroFlag').textContent = '⚠️';
+            $('heroIp').textContent = '未获取到 IP';
+            $('heroLoc').textContent = '公网 IP 查询接口被拦截或离线';
+            $('valRegion').textContent = '无法自动识别，请去 Google 页底确认';
+            $('tagRegion').className = 'tag warn'; $('tagRegion').textContent = '未连通';
+            $('fixRegion').classList.add('open');
+          }
+
+          // Split Row
+          if (state.geo && state.geo2) {
+            if (state.geo.code === state.geo2) {
+              $('valSplit').textContent = `双源一致 (${state.geo.code})，无跨区冲突`;
+              $('tagSplit').className = 'tag ok'; $('tagSplit').textContent = '✓ 一致';
+              $('fixSplit').classList.remove('open');
+            } else {
+              netErrors++;
+              $('valSplit').textContent = `检测到混走：${state.geo.code} 与 ${state.geo2} 不一致`;
+              $('tagSplit').className = 'tag fail'; $('tagSplit').textContent = '有冲突';
+              $('fixSplit').classList.add('open');
+            }
+          } else {
+            $('valSplit').textContent = state.geo ? '单源已测（开启 TUN 更稳妥）' : '等待网络恢复';
+            $('tagSplit').className = 'tag'; $('tagSplit').textContent = '单源';
+            $('fixSplit').classList.remove('open');
+          }
+
+          // Ping Row
+          const pingDone = ENDPOINTS.map(e => state.pings[e.id]).filter(Boolean);
+          const pingFail = pingDone.filter(r => !r.ok).length;
+          if (pingFail > 0) {
+            netErrors++;
+            $('tagPing').className = 'tag fail'; $('tagPing').textContent = `${pingFail} 项不通`;
+            $('fixPing').classList.add('open');
+          } else if (pingDone.length === ENDPOINTS.length) {
+            $('tagPing').className = 'tag ok'; $('tagPing').textContent = '✓ 全部通畅';
+            $('fixPing').classList.remove('open');
+          }
+        }
+
+        // 2. Account check drawers
+        $('fixAccount').classList.toggle('open', state.checks.account === 'fail');
+        $('fixBilling').classList.toggle('open', state.checks.billing === 'fail');
+        $('fixTun').classList.toggle('open', state.checks.tun === 'fail');
+
+        // 3. Hero Verdict Pill
+        const checkVals = Object.values(state.checks);
+        const manualFail = checkVals.filter(v => v === 'fail').length;
+        const manualOk = checkVals.filter(v => v === 'ok').length;
+        const totalIssues = netErrors + manualFail;
+
+        const pill = $('verdictPill');
+        const dot = $('verdictDot');
+        const txt = $('verdictText');
+
+        if (state.scanning) {
+          pill.className = 'verdict-pill';
+          dot.className = 'dot pulse';
+          txt.textContent = '正在自动检测网络...';
+        } else if (totalIssues > 0) {
+          pill.className = 'verdict-pill fail';
+          dot.className = 'dot';
+          txt.textContent = `发现 ${totalIssues} 项问题，请按下方红框修复`;
+        } else if (manualOk === 3 && state.geo) {
+          pill.className = 'verdict-pill ok';
+          dot.className = 'dot';
+          txt.textContent = '全部通过！可以直接订阅 Google AI Pro';
+        } else if (state.geo) {
+          pill.className = 'verdict-pill ok';
+          dot.className = 'dot';
+          txt.textContent = `网络已通过 · 下方还有 ${3 - manualOk} 项点击确认`;
+        } else {
+          pill.className = 'verdict-pill warn';
+          dot.className = 'dot';
+          txt.textContent = '公网 IP 接口未返回，请检查代理后重测';
+        }
+      }
+
+      /* EVENTS */
+      document.querySelectorAll('.seg').forEach(seg => {
+        const key = seg.dataset.check;
+        const btns = Array.from(seg.querySelectorAll('button'));
+        btns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const st = btn.dataset.state;
+            const same = state.checks[key] === st;
+            btns.forEach(b => b.classList.remove('active-ok', 'active-fail'));
+            if (same) {
+              state.checks[key] = null;
+            } else {
+              state.checks[key] = st;
+              btn.classList.add(st === 'ok' ? 'active-ok' : 'active-fail');
+            }
+            renderAll();
+          });
+        });
+      });
+
+      document.querySelectorAll('.faq-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          const id = pill.dataset.faq;
+          const panel = $('faqPanel');
+          if (state.activeFaq === id) {
+            state.activeFaq = null;
+            pill.classList.remove('active');
+            panel.classList.remove('open');
+            return;
+          }
+          state.activeFaq = id;
+          document.querySelectorAll('.faq-pill').forEach(p => p.classList.toggle('active', p.dataset.faq === id));
+          const f = FAQS[id];
+          panel.innerHTML = `
+            <h4>${f.title}</h4>
+            <ol>${f.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+            <div class="fix-actions">
+              ${f.actions.map(a => {
+                const cls = a.primary ? 'btn-sm primary' : 'btn-sm';
+                if (a.href) return `<a class="${cls}" href="${a.href}" target="_blank" rel="noopener">${a.label}</a>`;
+                if (a.copy) return `<button class="${cls}" type="button" data-copy="${a.copy.replace(/"/g, '&quot;')}">${a.label}</button>`;
+                if (a.shot) return `<button class="${cls}" type="button" data-shot="${a.shot}" data-cap="${a.cap || ''}">${a.label}</button>`;
+                return '';
+              }).join('')}
+            </div>
+          `;
+          panel.classList.add('open');
+          bindHelpers(panel);
+        });
+      });
+
+      function bindHelpers(root) {
+        root.querySelectorAll('[data-copy]').forEach(b => {
+          b.onclick = () => copyText(b.dataset.copy);
+        });
+        root.querySelectorAll('[data-shot]').forEach(b => {
+          b.onclick = () => {
+            $('modalTitle').textContent = b.dataset.cap || '参考截图';
+            $('modalFallback').style.display = 'none';
+            $('modalImg').style.display = 'inline-block';
+            $('modalImg').onerror = () => {
+              $('modalImg').style.display = 'none';
+              $('modalFallback').style.display = 'block';
+            };
+            $('modalImg').src = b.dataset.shot;
+            $('shotModal').classList.add('open');
+          };
+        });
+      }
+
+      bindHelpers(document);
+
+      $('btnRecheck').addEventListener('click', runScan);
+      $('btnCloseModal').addEventListener('click', () => $('shotModal').classList.remove('open'));
+      $('shotModal').addEventListener('click', e => { if (e.target === $('shotModal')) $('shotModal').classList.remove('open'); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') $('shotModal').classList.remove('open'); });
+
+      function setTheme(t) {
+        document.documentElement.setAttribute('data-theme', t);
+        $('btnTheme').textContent = t === 'dark' ? '浅色' : '深色';
+        try { localStorage.setItem('ag_diag_theme', t); } catch (_) {}
+      }
+      $('btnTheme').addEventListener('click', () => {
+        setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      });
+      try {
+        const saved = localStorage.getItem('ag_diag_theme');
+        if (saved === 'dark' || saved === 'light') setTheme(saved);
+      } catch (_) {}
+
+      runScan();
+    })();
+  </script>
+</body>
+</html>
