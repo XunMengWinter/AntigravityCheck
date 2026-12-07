@@ -2,6 +2,8 @@
 
 一个零依赖、纯静态的单页网络与账号排查工具，用于一键检测当前代理出口地区、IP 分流一致性及 Google / Antigravity / Google Pay / AI Pro 核心服务连通性，快速定位并解决 `not eligible`、`Google One isn't available` 等常见订阅问题。
 
+**在线体验**：https://aicoding101.app/antigravity-check
+
 ## 功能特性
 
 - **网络环境自动检测**
